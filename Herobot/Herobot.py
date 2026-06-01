@@ -29,9 +29,12 @@ async def getSongOfTheDay():
     channel = client.get_channel(songChannelID)
     if channel is not None:
         await channel.send(f"<@&{1510470725419405402}> Song of the day! \n{result}")
+async def streamPing():
+    await client.wait_until_ready()
+    channel = client.get_channel(1510679323122860101)
+    await channel.send("OHMYGOD MARI STREAM CHECK IT OUT: \n ")
 @client.event
 async def on_ready():
-    client.get_guild(1510404087051583639)
     getSongOfTheDay.start()
 @client.event
 async def on_message(message):

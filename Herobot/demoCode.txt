@@ -1,0 +1,43 @@
+import discord
+import asyncio
+import os
+from twitchAPI.twitch import Twitch
+from twitchAPI.eventsub.webhook import EventSubWebhook
+from twitchAPI.object.eventsub import StreamOnlineEvent
+
+TWITCH_CLIENT_ID     = os.environ["TWITCH_CLIENT_ID"]
+TWITCH_CLIENT_SECRET = os.environ["TWITCH_CLIENT_SECRET"]
+DISCORD_TOKEN        = os.environ["DISCORD_TOKEN"]
+DISCORD_CHANNEL_ID   = 123456789012345678   # your announcement channel
+STREAMER_USERNAME    = "some_streamer"
+WEBHOOK_URL          = "https://your-ec2-public-ip"  # must be publicly reachable
+
+intents = discord.Intents.default()
+discord_client = discord.Client(intents=intents)
+
+async def on_stream_online(data: StreamOnlineEvent):
+    await discord_client.wait_until_ready()
+    channel = discord_client.get_channel(DISCORD_CHANNEL_ID)
+    streamer = data.event.broadcaster_user_name
+    await channel.send(f"🔴 **{streamer}** is now live on Twitch! https://twitch.tv/{streamer}")
+
+async def setup_twitch():
+    twitch = await Twitch(TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET)
+
+    # Get the streamer's user ID
+    users = [u async for u in twitch.get_users(logins=[STREAMER_USERNAME])]
+    user_id = users[0].id
+
+    # Start the EventSub webhook listener
+    webhook = EventSubWebhook(WEBHOOK_URL, 8080, twitch)
+    await webhook.start()
+    await webhook.listen_stream_online(user_id, on_stream_online)
+    print(f"Listening for {STREAMER_USERNAME} going live...")
+
+async def main():
+    await asyncio.gather(
+        discord_client.start(DISCORD_TOKEN),
+        setup_twitch()
+    )
+
+asyncio.run(main())
